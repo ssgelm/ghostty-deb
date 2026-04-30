@@ -1,3 +1,6 @@
+# Claude Code session data
+.claude/
+
 # Downloaded source tarballs
 ghostty-*.tar.gz
 zig-*.tar.xz
