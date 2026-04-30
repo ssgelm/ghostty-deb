@@ -1,0 +1,65 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE := 1
+
+ZIG       := $(CURDIR)/zig/zig
+ZIG_CACHE := $(CURDIR)/zig-cache
+
+# Strip packaging revision: "1.3.1-1" → "1.3.1"
+GHOSTTY_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	# Zig has no configure step
+
+override_dh_auto_build:
+	# Build and install happen together in override_dh_auto_install
+
+override_dh_auto_install:
+	# Debian's bzip2 pkg-config name is "bz2", not "bzip2"
+	sed -i 's/linkSystemLibrary2("bzip2", dynamic_link_opts)/linkSystemLibrary2("bz2", dynamic_link_opts)/' \
+	    src/build/SharedDeps.zig
+	ZIG_GLOBAL_CACHE_DIR=$(ZIG_CACHE) \
+	DESTDIR=$(CURDIR)/debian/ghostty \
+	$(ZIG) build \
+	    --summary all \
+	    --prefix /usr \
+	    --build-id \
+	    -Doptimize=ReleaseFast \
+	    -Dcpu=baseline \
+	    -Dpie=true \
+	    -Demit-docs \
+	    -Dstrip=false \
+	    -Dversion-string=$(GHOSTTY_VERSION)
+	# Remove static libraries, dev headers, pkgconfig, and bat syntax
+	# (bat doesn't scan /usr/share/bat/syntaxes; headers belong in a -dev package)
+	find $(CURDIR)/debian/ghostty -name '*.a' -delete
+	rm -rf $(CURDIR)/debian/ghostty/usr/include
+	rm -rf $(CURDIR)/debian/ghostty/usr/share/pkgconfig
+	rm -rf $(CURDIR)/debian/ghostty/usr/share/bat
+	# Remove g/ghostty terminfo — conflicts with ncurses-term
+	rm -f $(CURDIR)/debian/ghostty/usr/share/terminfo/g/ghostty
+	-rmdir $(CURDIR)/debian/ghostty/usr/share/terminfo/g 2>/dev/null
+	# Fix baked-in zig-out paths in installed files
+	for f in \
+	    $(CURDIR)/debian/ghostty/usr/share/systemd/user/app-com.mitchellh.ghostty.service \
+	    $(CURDIR)/debian/ghostty/usr/share/applications/com.mitchellh.ghostty.desktop \
+	    $(CURDIR)/debian/ghostty/usr/share/dbus-1/services/com.mitchellh.ghostty.service; do \
+	    test -f "$$f" && sed -i 's|\./zig-out||g' "$$f" || true; \
+	done
+	# Zsh completions go in vendor-completions on Debian
+	if [ -d $(CURDIR)/debian/ghostty/usr/share/zsh/site-functions ]; then \
+	    mkdir -p $(CURDIR)/debian/ghostty/usr/share/zsh/vendor-completions; \
+	    mv $(CURDIR)/debian/ghostty/usr/share/zsh/site-functions/* \
+	       $(CURDIR)/debian/ghostty/usr/share/zsh/vendor-completions/; \
+	    rmdir $(CURDIR)/debian/ghostty/usr/share/zsh/site-functions; \
+	fi
+
+override_dh_auto_test:
+	# Skip tests during package build
+
+override_dh_auto_clean:
+	# Preserve zig/ and zig-cache/ — only clean build output
+	rm -rf zig-out .zig-cache

@@ -1,0 +1,15 @@
+# Downloaded source tarballs
+ghostty-*.tar.gz
+zig-*.tar.xz
+
+# Build tree (extracted source + zig + cache)
+ghostty-*/
+
+# Zig version sentinel
+.zig_version
+
+# Built package output
+*.deb
+*.ddeb
+*.buildinfo
+*.changes

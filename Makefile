@@ -1,0 +1,117 @@
+GHOSTTY_VERSION   ?= 1.3.1
+PACKAGE_REVISION  ?= 1
+DEB_DISTRIBUTION  ?= unstable
+MAINTAINER_NAME   ?= $(shell git config user.name 2>/dev/null || echo "Packager")
+MAINTAINER_EMAIL  ?= ssgelm@debian.org
+
+ARCH := $(shell dpkg --print-architecture)
+ifeq ($(ARCH),amd64)
+    ZIG_ARCH := x86_64
+else ifeq ($(ARCH),arm64)
+    ZIG_ARCH := aarch64
+else
+    $(error Unsupported architecture: $(ARCH). Supported: amd64, arm64)
+endif
+
+SOURCE_DIR     := ghostty-$(GHOSTTY_VERSION)
+SOURCE_TARBALL := ghostty-$(GHOSTTY_VERSION).tar.gz
+SOURCE_URL     := https://release.files.ghostty.org/$(GHOSTTY_VERSION)/$(SOURCE_TARBALL)
+ZIG_DIR        := $(SOURCE_DIR)/zig
+ZIG_CACHE_DIR  := $(SOURCE_DIR)/zig-cache
+DEB_VERSION    := $(GHOSTTY_VERSION)-$(PACKAGE_REVISION)
+
+.PHONY: all package install-build-deps prepare clean distclean check-deps
+
+all: package
+
+# Install build dependencies using mk-build-deps (devscripts), which creates a
+# tracked meta-package that can be removed cleanly with apt-get autoremove.
+install-build-deps: debian/control
+	sudo apt-get install -y devscripts equivs
+	sudo mk-build-deps --install --remove \
+	    --tool 'apt-get -y --no-install-recommends' \
+	    debian/control
+
+check-deps:
+	@missing=""; \
+	for tool in curl tar dpkg-buildpackage dh fakeroot git; do \
+	    command -v $$tool >/dev/null 2>&1 || missing="$$missing $$tool"; \
+	done; \
+	if [ -n "$$missing" ]; then \
+	    echo "Missing required tools:$$missing"; \
+	    echo "Run 'make install-build-deps' to install build dependencies."; \
+	    exit 1; \
+	fi
+	@dpkg-checkbuilddeps debian/control 2>/dev/null || { \
+	    echo "Unsatisfied build dependencies — run 'make install-build-deps'"; \
+	    exit 1; \
+	}
+	@echo "All required tools and build dependencies present."
+
+# Download ghostty source tarball
+$(SOURCE_TARBALL):
+	@echo "==> Downloading ghostty $(GHOSTTY_VERSION) source..."
+	curl -fL --progress-bar -o $@ $(SOURCE_URL)
+
+# Extract source tarball
+$(SOURCE_DIR)/build.zig.zon: $(SOURCE_TARBALL)
+	@echo "==> Extracting ghostty source..."
+	tar xf $(SOURCE_TARBALL)
+	touch $@
+
+# Determine required Zig version from source
+.zig_version: $(SOURCE_DIR)/build.zig.zon
+	@sed -n 's/[[:space:]]*\.minimum_zig_version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' $< > $@
+	@echo "==> Required Zig version: $$(cat $@)"
+
+# Download and extract zig into source tree
+$(ZIG_DIR)/zig: .zig_version
+	$(eval ZIG_VERSION := $(shell cat .zig_version))
+	$(eval ZIG_TARBALL := zig-$(ZIG_ARCH)-linux-$(ZIG_VERSION).tar.xz)
+	$(eval ZIG_URL := https://ziglang.org/download/$(ZIG_VERSION)/$(ZIG_TARBALL))
+	@if [ ! -f $(ZIG_TARBALL) ]; then \
+	    echo "==> Downloading Zig $(ZIG_VERSION) for $(ZIG_ARCH)..."; \
+	    curl -fL --progress-bar -o $(ZIG_TARBALL) $(ZIG_URL); \
+	fi
+	@echo "==> Extracting Zig..."
+	mkdir -p $(ZIG_DIR)
+	tar -xJf $(ZIG_TARBALL) -C $(ZIG_DIR) --strip-components=1
+
+# Pre-fetch all Zig package dependencies into the offline cache
+$(ZIG_CACHE_DIR)/.fetched: $(ZIG_DIR)/zig
+	@echo "==> Fetching Zig dependencies (this may take a while)..."
+	mkdir -p $(ZIG_CACHE_DIR)
+	cd $(SOURCE_DIR) && \
+	    ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(ZIG_CACHE_DIR) \
+	    PATH=$(CURDIR)/$(ZIG_DIR):$$PATH \
+	    ./nix/build-support/fetch-zig-cache.sh
+	touch $@
+
+# Set up debian directory and generate changelog
+$(SOURCE_DIR)/debian/changelog: $(SOURCE_DIR)/build.zig.zon
+	@echo "==> Setting up debian packaging..."
+	mkdir -p $(SOURCE_DIR)/debian/source
+	cp -rT debian $(SOURCE_DIR)/debian
+	printf 'ghostty (%s) %s; urgency=medium\n\n  * Package ghostty %s.\n\n -- %s <%s>  %s\n' \
+	    "$(DEB_VERSION)" \
+	    "$(DEB_DISTRIBUTION)" \
+	    "$(GHOSTTY_VERSION)" \
+	    "$(MAINTAINER_NAME)" \
+	    "$(MAINTAINER_EMAIL)" \
+	    "$$(date -R)" \
+	    > $(SOURCE_DIR)/debian/changelog
+
+package: check-deps $(ZIG_CACHE_DIR)/.fetched $(SOURCE_DIR)/debian/changelog
+	@echo "==> Building Debian package..."
+	cd $(SOURCE_DIR) && dpkg-buildpackage -b --no-sign
+	@echo ""
+	@echo "==> Build complete! Package files:"
+	@ls -lh ghostty_*.deb 2>/dev/null || true
+
+clean:
+	rm -rf $(SOURCE_DIR) .zig_version
+	rm -f zig-*.tar.xz
+	rm -f ghostty_*.deb ghostty-dbgsym_*.deb ghostty_*.buildinfo ghostty_*.changes
+
+distclean: clean
+	rm -f $(SOURCE_TARBALL)
