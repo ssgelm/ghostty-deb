@@ -8,6 +8,7 @@ Rules-Requires-Root: no
 Build-Depends: debhelper-compat (= 13),
                git,
                pandoc,
+               patchelf,
                libadwaita-1-dev,
                libbz2-dev,
                libgtk-4-dev,

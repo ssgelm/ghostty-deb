@@ -33,6 +33,9 @@ override_dh_auto_install:
 	    -Demit-docs \
 	    -Dstrip=false \
 	    -Dversion-string=$(GHOSTTY_VERSION)
+	# Strip redundant RUNPATH — /usr/lib/x86_64-linux-gnu is already in the
+	# default search path and Zig embeds it via pkg-config resolution
+	patchelf --remove-rpath $(CURDIR)/debian/ghostty/usr/bin/ghostty
 	# Remove static libraries, dev headers, pkgconfig, and bat syntax
 	# (bat doesn't scan /usr/share/bat/syntaxes; headers belong in a -dev package)
 	find $(CURDIR)/debian/ghostty -name '*.a' -delete
