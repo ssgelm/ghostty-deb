@@ -1,7 +1,7 @@
 Source: ghostty
 Section: utils
 Priority: optional
-Maintainer: Stephen Gelman <ssgelm@debian.org>
+Maintainer: Debian Packager <packager@localhost>
 Homepage: https://ghostty.org/
 Standards-Version: 4.7.4
 Rules-Requires-Root: no

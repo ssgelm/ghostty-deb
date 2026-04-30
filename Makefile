@@ -2,7 +2,7 @@ GHOSTTY_VERSION   ?= 1.3.1
 PACKAGE_REVISION  ?= 1
 DEB_DISTRIBUTION  ?= unstable
 MAINTAINER_NAME   ?= $(shell git config user.name 2>/dev/null || echo "Packager")
-MAINTAINER_EMAIL  ?= ssgelm@debian.org
+MAINTAINER_EMAIL  ?= $(shell git config user.email 2>/dev/null || echo "packager@localhost")
 
 ARCH := $(shell dpkg --print-architecture)
 ifeq ($(ARCH),amd64)
@@ -92,6 +92,8 @@ $(SOURCE_DIR)/debian/changelog: $(SOURCE_DIR)/build.zig.zon
 	@echo "==> Setting up debian packaging..."
 	mkdir -p $(SOURCE_DIR)/debian/source
 	cp -rT debian $(SOURCE_DIR)/debian
+	sed -i 's/^Maintainer:.*/Maintainer: $(MAINTAINER_NAME) <$(MAINTAINER_EMAIL)>/' \
+	    $(SOURCE_DIR)/debian/control
 	printf 'ghostty (%s) %s; urgency=medium\n\n  * Package ghostty %s.\n\n -- %s <%s>  %s\n' \
 	    "$(DEB_VERSION)" \
 	    "$(DEB_DISTRIBUTION)" \

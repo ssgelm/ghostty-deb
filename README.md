@@ -63,7 +63,7 @@ make GHOSTTY_VERSION=1.3.0 PACKAGE_REVISION=2 DEB_DISTRIBUTION=trixie
 | `PACKAGE_REVISION` | `1` | Debian package revision |
 | `DEB_DISTRIBUTION` | `unstable` | Target distribution in changelog |
 | `MAINTAINER_NAME` | from `git config` | Maintainer name |
-| `MAINTAINER_EMAIL` | `ssgelm@debian.org` | Maintainer email |
+| `MAINTAINER_EMAIL` | from `git config` | Maintainer email |
 
 ## Notes
 
