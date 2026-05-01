@@ -1,0 +1,18 @@
+# Build tree and downloaded sources
+ghostty-*/
+*.tar.gz
+*.tar.xz
+.zig_version
+
+# Build artifacts
+artifacts/
+
+# Built packages
+*.deb
+*.ddeb
+*.buildinfo
+*.changes
+
+# Version control and tooling
+.git/
+.claude/

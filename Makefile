@@ -1,6 +1,7 @@
 GHOSTTY_VERSION   ?= 1.3.1
 PACKAGE_REVISION  ?= 1
 DEB_DISTRIBUTION  ?= unstable
+DEBIAN_RELEASE    ?= trixie
 MAINTAINER_NAME   ?= $(shell git config user.name 2>/dev/null || echo "Packager")
 MAINTAINER_EMAIL  ?= $(shell git config user.email 2>/dev/null || echo "packager@localhost")
 
@@ -20,7 +21,7 @@ ZIG_DIR        := $(SOURCE_DIR)/zig
 ZIG_CACHE_DIR  := $(SOURCE_DIR)/zig-cache
 DEB_VERSION    := $(GHOSTTY_VERSION)-$(PACKAGE_REVISION)
 
-.PHONY: all package install-build-deps prepare clean distclean check-deps
+.PHONY: all package docker-package install-build-deps prepare clean distclean check-deps
 
 all: package
 
@@ -109,6 +110,17 @@ package: check-deps $(ZIG_CACHE_DIR)/.fetched $(SOURCE_DIR)/debian/changelog
 	@echo ""
 	@echo "==> Build complete! Package files:"
 	@ls -lh ghostty_*.deb 2>/dev/null || true
+
+docker-package:
+	docker build \
+	    --build-arg DEBIAN_RELEASE=$(DEBIAN_RELEASE) \
+	    -t ghostty-deb:$(DEBIAN_RELEASE) \
+	    .
+	mkdir -p artifacts/$(DEBIAN_RELEASE)
+	docker run --rm \
+	    -v $(CURDIR)/artifacts/$(DEBIAN_RELEASE):/artifacts \
+	    -e GHOSTTY_VERSION=$(GHOSTTY_VERSION) \
+	    ghostty-deb:$(DEBIAN_RELEASE)
 
 clean:
 	rm -rf $(SOURCE_DIR) .zig_version

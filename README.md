@@ -65,6 +65,25 @@ make GHOSTTY_VERSION=1.3.0 PACKAGE_REVISION=2 DEB_DISTRIBUTION=trixie
 | `MAINTAINER_NAME` | from `git config` | Maintainer name |
 | `MAINTAINER_EMAIL` | from `git config` | Maintainer email |
 
+## Building with Docker
+
+To build against a specific Debian release without affecting your host system,
+use the Docker target. This uses the official Debian Docker images as bases.
+
+```sh
+make docker-package                            # defaults to trixie
+make docker-package DEBIAN_RELEASE=trixie
+make docker-package DEBIAN_RELEASE=forky
+```
+
+Supported releases: `trixie`, `forky`.
+
+The first run builds a Docker image containing the pre-installed build
+environment for that release (the slow step). Subsequent runs for the same
+release reuse the cached image and only re-run the package build.
+
+Built packages are written to `artifacts/<release>/`.
+
 ## Notes
 
 - Zig is downloaded into the build tree and not installed system-wide.

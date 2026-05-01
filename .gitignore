@@ -1,6 +1,9 @@
 # Claude Code session data
 .claude/
 
+# Built package output from Docker builds
+artifacts/
+
 # Downloaded source tarballs
 ghostty-*.tar.gz
 zig-*.tar.xz
