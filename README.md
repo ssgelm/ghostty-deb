@@ -47,8 +47,8 @@ sudo dpkg -i ghostty_*.deb
 ### Clean up
 
 ```sh
-make clean       # remove build tree; keep downloaded tarballs
-make distclean   # remove everything including downloaded tarballs
+make clean       # remove build tree and built packages
+make distclean   # also remove downloaded tarballs
 ```
 
 ## Overriding defaults

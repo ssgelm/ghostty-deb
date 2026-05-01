@@ -112,8 +112,7 @@ package: check-deps $(ZIG_CACHE_DIR)/.fetched $(SOURCE_DIR)/debian/changelog
 
 clean:
 	rm -rf $(SOURCE_DIR) .zig_version
-	rm -f zig-*.tar.xz
 	rm -f ghostty_*.deb ghostty-dbgsym_*.deb ghostty_*.buildinfo ghostty_*.changes
 
 distclean: clean
-	rm -f $(SOURCE_TARBALL)
+	rm -f zig-*.tar.xz $(SOURCE_TARBALL)
