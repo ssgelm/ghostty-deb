@@ -15,6 +15,21 @@ echo "$output" | grep -F "${version%-*}"
 
 update-alternatives --list x-terminal-emulator | grep -Fx /usr/bin/ghostty
 
+# Launchers must name the installed binary by its absolute path.
+for file in \
+    /usr/share/applications/com.mitchellh.ghostty.desktop \
+    /usr/share/dbus-1/services/com.mitchellh.ghostty.service \
+    /usr/lib/systemd/user/app-com.mitchellh.ghostty.service \
+    /usr/share/systemd/user/app-com.mitchellh.ghostty.service; do
+    [ -f "$file" ] || continue
+    echo "Checking $file"
+    grep -Eq '^Exec(Start)?=/usr/bin/ghostty( |$)' "$file"
+    if grep -E '^(TryExec|Exec|ExecStart)=' "$file" | grep -Ev '=/usr/bin/ghostty( |$)'; then
+        echo "Unexpected executable path in $file" >&2
+        exit 1
+    fi
+done
+
 apt-get purge -y ghostty
 test ! -e /usr/bin/ghostty
 if update-alternatives --list x-terminal-emulator 2>/dev/null | grep -Fx /usr/bin/ghostty; then

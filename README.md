@@ -9,7 +9,7 @@ project or the Debian project.
 ## Requirements
 
 - Debian trixie (or similar) amd64 or arm64
-- `curl`, `tar`, `git`, `fakeroot`, `dpkg-dev`, `debhelper`
+- `curl`, `minisign`, `tar`, `git`, `fakeroot`, `dpkg-dev`, `debhelper`
 
 ## Usage
 
@@ -33,16 +33,19 @@ This will:
 1. Download the Ghostty source tarball from `release.files.ghostty.org`
 2. Read the required Zig version from the source and download it from
    `ziglang.org` — no system Zig installation needed
-3. Pre-fetch all Zig package dependencies into an offline cache
-4. Build the `.deb` using standard Debian tooling (`dpkg-buildpackage`)
+3. Verify both downloads against their publishers' minisign signatures
+4. Pre-fetch all Zig package dependencies into an offline cache
+5. Build the `.deb` using standard Debian tooling (`dpkg-buildpackage`)
 
 The resulting `.deb` and `-dbgsym.deb` appear in the current directory.
 
 ### Install
 
 ```sh
-sudo dpkg -i ghostty_*.deb
+sudo apt install ./ghostty_*.deb
 ```
+
+Unlike `dpkg -i`, this also installs any missing dependencies.
 
 ### Clean up
 
@@ -54,13 +57,13 @@ make distclean   # also remove downloaded tarballs
 ## Overriding defaults
 
 ```sh
-make GHOSTTY_VERSION=1.3.0 PACKAGE_REVISION=2 DEB_DISTRIBUTION=trixie
+make GHOSTTY_VERSION=1.4.0 PACKAGE_REVISION=2 DEB_DISTRIBUTION=trixie
 ```
 
 | Variable | Default | Description |
 |---|---|---|
-| `GHOSTTY_VERSION` | `1.3.1` | Upstream version to build |
-| `PACKAGE_REVISION` | `2` | Debian package revision |
+| `GHOSTTY_VERSION` | `1.4.0` | Upstream version to build |
+| `PACKAGE_REVISION` | `1` | Debian package revision |
 | `DEB_DISTRIBUTION` | `unstable` | Target distribution in changelog |
 | `MAINTAINER_NAME` | from `git config` | Maintainer name |
 | `MAINTAINER_EMAIL` | from `git config` | Maintainer email |
@@ -89,8 +92,8 @@ that upgrading from trixie to forky also upgrades the package:
 
 | Release | Example version |
 |---|---|
-| trixie (13) | `1.3.1-2+deb13` |
-| forky (14) | `1.3.1-2+deb14` |
+| trixie (13) | `1.4.0-1+deb13` |
+| forky (14) | `1.4.0-1+deb14` |
 
 Builds for any other `DEB_DISTRIBUTION`, including the default `unstable`, have
 no suffix.
@@ -106,7 +109,7 @@ To publish a release, set `GHOSTTY_VERSION` and `PACKAGE_REVISION` in the
 `Makefile`, commit, and push a matching tag:
 
 ```sh
-git tag "v$(make -s print-version)"      # e.g. v1.3.1-2
+git tag "v$(make -s print-version)"      # e.g. v1.4.0-1
 git push origin "v$(make -s print-version)"
 ```
 
@@ -140,9 +143,12 @@ gh secret set PACKAGECLOUD_REPOSITORY --env packagecloud --repo ssgelm/ghostty-d
 
 - Zig is downloaded into the build tree and not installed system-wide.
   No custom apt repositories are required.
-- The build is fully offline after the dependency fetch step, following
-  the approach recommended in Ghostty's
-  [PACKAGING.md](https://github.com/ghostty-org/ghostty/blob/main/PACKAGING.md).
+- All Zig dependencies are fetched before the build starts, using the script
+  recommended in Ghostty's
+  [PACKAGING.md](https://github.com/ghostty-org/ghostty/blob/main/PACKAGING.md),
+  so the build itself should not need the network. This is not enforced: Zig
+  would download any dependency missing from the cache. Zig checks every
+  dependency against the content hash pinned by Ghostty.
 - Bundled C libraries (freetype, harfbuzz, fontconfig, etc.) are compiled
   from source by Zig rather than linked dynamically. This keeps the
   build dependency list short and makes the package portable across

@@ -2,6 +2,7 @@
 ghostty-*/
 *.tar.gz
 *.tar.xz
+*.minisig
 .zig_version
 
 # Build artifacts

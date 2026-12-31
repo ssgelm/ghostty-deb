@@ -1,5 +1,5 @@
-GHOSTTY_VERSION   ?= 1.3.1
-PACKAGE_REVISION  ?= 2
+GHOSTTY_VERSION   ?= 1.4.0
+PACKAGE_REVISION  ?= 1
 DEB_DISTRIBUTION  ?= unstable
 DEBIAN_RELEASE    ?= trixie
 MAINTAINER_NAME   ?= $(shell git config user.name 2>/dev/null || echo "Packager")
@@ -17,6 +17,10 @@ endif
 SOURCE_DIR     := ghostty-$(GHOSTTY_VERSION)
 SOURCE_TARBALL := ghostty-$(GHOSTTY_VERSION).tar.gz
 SOURCE_URL     := https://release.files.ghostty.org/$(GHOSTTY_VERSION)/$(SOURCE_TARBALL)
+# Publishers' minisign keys, from Ghostty's PACKAGING.md and
+# https://ziglang.org/download/
+GHOSTTY_KEY    := RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV
+ZIG_KEY        := RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U
 ZIG_DIR        := $(SOURCE_DIR)/zig
 ZIG_CACHE_DIR  := $(SOURCE_DIR)/zig-cache
 
@@ -42,14 +46,14 @@ print-deb-version:
 # Install build dependencies using mk-build-deps (devscripts), which creates a
 # tracked meta-package that can be removed cleanly with apt-get autoremove.
 install-build-deps: debian/control
-	sudo apt-get install -y devscripts equivs
+	sudo apt-get install -y curl devscripts equivs minisign
 	sudo mk-build-deps --install --remove \
 	    --tool 'apt-get -y --no-install-recommends' \
 	    debian/control
 
 check-deps:
 	@missing=""; \
-	for tool in curl tar dpkg-buildpackage dh fakeroot git; do \
+	for tool in curl minisign tar dpkg-buildpackage dh fakeroot git; do \
 	    command -v $$tool >/dev/null 2>&1 || missing="$$missing $$tool"; \
 	done; \
 	if [ -n "$$missing" ]; then \
@@ -70,6 +74,7 @@ $(SOURCE_TARBALL):
 
 # Extract source tarball
 $(SOURCE_DIR)/build.zig.zon: $(SOURCE_TARBALL)
+	packaging/verify-download.sh $(SOURCE_TARBALL) $(SOURCE_URL).minisig $(GHOSTTY_KEY)
 	@echo "==> Extracting ghostty source..."
 	tar xf $(SOURCE_TARBALL)
 	touch $@
@@ -88,6 +93,7 @@ $(ZIG_DIR)/zig: .zig_version
 	    echo "==> Downloading Zig $(ZIG_VERSION) for $(ZIG_ARCH)..."; \
 	    curl -fL --progress-bar -o $(ZIG_TARBALL) $(ZIG_URL); \
 	fi
+	packaging/verify-download.sh $(ZIG_TARBALL) $(ZIG_URL).minisig $(ZIG_KEY)
 	@echo "==> Extracting Zig..."
 	mkdir -p $(ZIG_DIR)
 	tar -xJf $(ZIG_TARBALL) -C $(ZIG_DIR) --strip-components=1
@@ -96,10 +102,16 @@ $(ZIG_DIR)/zig: .zig_version
 $(ZIG_CACHE_DIR)/.fetched: $(ZIG_DIR)/zig
 	@echo "==> Fetching Zig dependencies (this may take a while)..."
 	mkdir -p $(ZIG_CACHE_DIR)
+	# Fetch git dependencies as tarballs of the same commit: Codeberg's git
+	# endpoint is unreliable. Zig looks packages up by content hash, so the
+	# build still only accepts the exact contents upstream pinned.
+	sed -i -E 's|^git\+(https://[^?#]+)#([0-9a-f]{40})$$|\1/archive/\2.tar.gz|' \
+	    $(SOURCE_DIR)/build.zig.zon.txt
 	cd $(SOURCE_DIR) && \
 	    ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(ZIG_CACHE_DIR) \
 	    PATH=$(CURDIR)/$(ZIG_DIR):$$PATH \
 	    ./nix/build-support/fetch-zig-cache.sh
+	packaging/repack-zig-cache.sh $(ZIG_CACHE_DIR)
 	touch $@
 
 # Set up debian directory and generate changelog
@@ -143,4 +155,4 @@ clean:
 	rm -rf $(SOURCE_DIR) .zig_version
 
 distclean: clean
-	rm -f zig-*.tar.xz $(SOURCE_TARBALL)
+	rm -f zig-*.tar.xz zig-*.tar.xz.minisig $(SOURCE_TARBALL) $(SOURCE_TARBALL).minisig

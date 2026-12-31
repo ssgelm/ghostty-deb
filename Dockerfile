@@ -8,13 +8,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Install base build tooling
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        ca-certificates curl tar make git \
+        ca-certificates curl minisign tar make git \
         fakeroot dpkg-dev debhelper devscripts equivs && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
 COPY Makefile .
 COPY debian/ debian/
+COPY packaging/ packaging/
 
 # Install package-specific build dependencies
 RUN apt-get update && \

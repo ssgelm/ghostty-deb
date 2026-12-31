@@ -18,14 +18,12 @@ override_dh_auto_build:
 	# Build and install happen together in override_dh_auto_install
 
 override_dh_auto_install:
-	# Debian's bzip2 pkg-config name is "bz2", not "bzip2"
-	sed -i 's/linkSystemLibrary2("bzip2", dynamic_link_opts)/linkSystemLibrary2("bz2", dynamic_link_opts)/' \
-	    src/build/SharedDeps.zig
 	ZIG_GLOBAL_CACHE_DIR=$(ZIG_CACHE) \
 	DESTDIR=$(CURDIR)/debian/ghostty \
 	$(ZIG) build \
 	    --summary all \
 	    --prefix /usr \
+	    -Dinstalled-exe-path=/usr/bin/ghostty \
 	    --build-id \
 	    -Doptimize=ReleaseFast \
 	    -Dcpu=baseline \
@@ -45,13 +43,6 @@ override_dh_auto_install:
 	# Remove g/ghostty terminfo — conflicts with ncurses-term
 	rm -f $(CURDIR)/debian/ghostty/usr/share/terminfo/g/ghostty
 	-rmdir $(CURDIR)/debian/ghostty/usr/share/terminfo/g 2>/dev/null
-	# Fix baked-in zig-out paths in installed files
-	for f in \
-	    $(CURDIR)/debian/ghostty/usr/share/systemd/user/app-com.mitchellh.ghostty.service \
-	    $(CURDIR)/debian/ghostty/usr/share/applications/com.mitchellh.ghostty.desktop \
-	    $(CURDIR)/debian/ghostty/usr/share/dbus-1/services/com.mitchellh.ghostty.service; do \
-	    test -f "$$f" && sed -i 's|\./zig-out||g' "$$f" || true; \
-	done
 	# Zsh completions go in vendor-completions on Debian
 	if [ -d $(CURDIR)/debian/ghostty/usr/share/zsh/site-functions ]; then \
 	    mkdir -p $(CURDIR)/debian/ghostty/usr/share/zsh/vendor-completions; \
