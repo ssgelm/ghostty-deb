@@ -1,5 +1,5 @@
 GHOSTTY_VERSION   ?= 1.3.1
-PACKAGE_REVISION  ?= 1
+PACKAGE_REVISION  ?= 2
 DEB_DISTRIBUTION  ?= unstable
 DEBIAN_RELEASE    ?= trixie
 MAINTAINER_NAME   ?= $(shell git config user.name 2>/dev/null || echo "Packager")
@@ -19,14 +19,24 @@ SOURCE_TARBALL := ghostty-$(GHOSTTY_VERSION).tar.gz
 SOURCE_URL     := https://release.files.ghostty.org/$(GHOSTTY_VERSION)/$(SOURCE_TARBALL)
 ZIG_DIR        := $(SOURCE_DIR)/zig
 ZIG_CACHE_DIR  := $(SOURCE_DIR)/zig-cache
-DEB_VERSION    := $(GHOSTTY_VERSION)-$(PACKAGE_REVISION)
 
-.PHONY: all package docker-package install-build-deps prepare clean distclean check-deps print-version
+# Builds for a Debian release get a version suffix so that they can coexist in
+# one repository and sort correctly across distribution upgrades.
+DISTRO_SUFFIX_trixie := +deb13
+DISTRO_SUFFIX_forky  := +deb14
+BASE_VERSION   := $(GHOSTTY_VERSION)-$(PACKAGE_REVISION)
+DEB_VERSION    := $(BASE_VERSION)$(DISTRO_SUFFIX_$(DEB_DISTRIBUTION))
+
+.PHONY: all package docker-package install-build-deps prepare clean distclean check-deps print-version print-deb-version
 
 all: package
 
-# Print the full Debian package version (used by CI)
+# Print the version without the distribution suffix (used for release tags)
 print-version:
+	@echo $(BASE_VERSION)
+
+# Print the full package version for DEB_DISTRIBUTION
+print-deb-version:
 	@echo $(DEB_VERSION)
 
 # Install build dependencies using mk-build-deps (devscripts), which creates a

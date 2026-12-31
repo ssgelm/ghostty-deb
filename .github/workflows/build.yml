@@ -10,22 +10,18 @@ on:
 permissions:
   contents: read
 
-env:
-  DEBIAN_RELEASE: trixie
-
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    name: build (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+        release: [trixie, forky]
+        arch: [amd64, arm64]
+    name: build (${{ matrix.release }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
+    env:
+      DEBIAN_RELEASE: ${{ matrix.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +41,7 @@ jobs:
         run: make docker-package
       - name: Test package in Debian
         run: |
-          version=$(make -s print-version)
+          version=$(make -s print-deb-version DEB_DISTRIBUTION="$DEBIAN_RELEASE")
           docker run --rm \
             --volume "$PWD/artifacts/$DEBIAN_RELEASE:/packages:ro" \
             --volume "$PWD/tests/package-install.sh:/test.sh:ro" \
@@ -80,7 +76,10 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
       - name: Validate packages and generate checksums
-        run: packaging/validate-artifacts.sh "$(make -s print-version)" dist/artifacts dist/release
+        run: |
+          packaging/validate-artifacts.sh dist/artifacts dist/release \
+            "$(make -s print-deb-version DEB_DISTRIBUTION=trixie)" \
+            "$(make -s print-deb-version DEB_DISTRIBUTION=forky)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle

@@ -60,7 +60,7 @@ make GHOSTTY_VERSION=1.3.0 PACKAGE_REVISION=2 DEB_DISTRIBUTION=trixie
 | Variable | Default | Description |
 |---|---|---|
 | `GHOSTTY_VERSION` | `1.3.1` | Upstream version to build |
-| `PACKAGE_REVISION` | `1` | Debian package revision |
+| `PACKAGE_REVISION` | `2` | Debian package revision |
 | `DEB_DISTRIBUTION` | `unstable` | Target distribution in changelog |
 | `MAINTAINER_NAME` | from `git config` | Maintainer name |
 | `MAINTAINER_EMAIL` | from `git config` | Maintainer email |
@@ -84,23 +84,35 @@ release reuse the cached image and only re-run the package build.
 
 Built packages are written to `artifacts/<release>/`.
 
+Package versions carry a suffix for the Debian release they were built for, so
+that upgrading from trixie to forky also upgrades the package:
+
+| Release | Example version |
+|---|---|
+| trixie (13) | `1.3.1-2+deb13` |
+| forky (14) | `1.3.1-2+deb14` |
+
+Builds for any other `DEB_DISTRIBUTION`, including the default `unstable`, have
+no suffix.
+
 ## Continuous integration and releases
 
-GitHub Actions builds the package for Debian trixie natively on amd64 and
-arm64 for every pull request and push to `main`, then tests installing it in a
-clean container. The `.deb` files are available as workflow artifacts.
+GitHub Actions builds the package for Debian trixie and forky natively on
+amd64 and arm64 for every pull request and push to `main`, then tests
+installing it in a clean container. The `.deb` files are available as workflow
+artifacts.
 
 To publish a release, set `GHOSTTY_VERSION` and `PACKAGE_REVISION` in the
 `Makefile`, commit, and push a matching tag:
 
 ```sh
-git tag "v$(make -s print-version)"      # e.g. v1.3.1-1
+git tag "v$(make -s print-version)"      # e.g. v1.3.1-2
 git push origin "v$(make -s print-version)"
 ```
 
-The tag must match the package version or the build fails. A successful build
-creates a GitHub release with the packages for both architectures and a
-`SHA256SUMS` file.
+The tag must match the package version, without the distribution suffix, or the
+build fails. A successful build creates a GitHub release with the packages for
+both Debian releases and architectures and a `SHA256SUMS` file.
 
 ## Notes
 
