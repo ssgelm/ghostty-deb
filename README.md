@@ -84,6 +84,24 @@ release reuse the cached image and only re-run the package build.
 
 Built packages are written to `artifacts/<release>/`.
 
+## Continuous integration and releases
+
+GitHub Actions builds the package for Debian trixie natively on amd64 and
+arm64 for every pull request and push to `main`, then tests installing it in a
+clean container. The `.deb` files are available as workflow artifacts.
+
+To publish a release, set `GHOSTTY_VERSION` and `PACKAGE_REVISION` in the
+`Makefile`, commit, and push a matching tag:
+
+```sh
+git tag "v$(make -s print-version)"      # e.g. v1.3.1-1
+git push origin "v$(make -s print-version)"
+```
+
+The tag must match the package version or the build fails. A successful build
+creates a GitHub release with the packages for both architectures and a
+`SHA256SUMS` file.
+
 ## Notes
 
 - Zig is downloaded into the build tree and not installed system-wide.
