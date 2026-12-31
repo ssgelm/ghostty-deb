@@ -114,6 +114,28 @@ The tag must match the package version, without the distribution suffix, or the
 build fails. A successful build creates a GitHub release with the packages for
 both Debian releases and architectures and a `SHA256SUMS` file.
 
+### Packagecloud
+
+After the GitHub release is created, the `ghostty` packages are published to
+Packagecloud for Debian trixie and forky. Debug symbols are only available from
+the GitHub release.
+
+Packagecloud measures peak storage, so each superseded package is deleted
+before its replacement is uploaded. That package is briefly unavailable from
+the repository in between. All checks run before the first deletion, and
+publishing refuses to replace a newer version with an older one. If the job
+fails part way, re-run it to resume. Older versions remain available from
+GitHub releases.
+
+Publishing uses the `packagecloud` GitHub Actions environment, which only
+allows `v*` tags and needs two secrets: a Packagecloud API token, and the
+destination in `owner/repository` format.
+
+```sh
+gh secret set PACKAGECLOUD_TOKEN --env packagecloud --repo ssgelm/ghostty-deb
+gh secret set PACKAGECLOUD_REPOSITORY --env packagecloud --repo ssgelm/ghostty-deb
+```
+
 ## Notes
 
 - Zig is downloaded into the build tree and not installed system-wide.

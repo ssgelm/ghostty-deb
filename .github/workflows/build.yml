@@ -69,6 +69,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test Packagecloud publishing
+        run: tests/packagecloud-publishing.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: '*.deb'
@@ -106,3 +108,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes dist/*.deb dist/SHA256SUMS
+
+  packagecloud:
+    if: github.repository == 'ssgelm/ghostty-deb' && startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: packagecloud
+    concurrency:
+      group: packagecloud-publishing
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist
+          digest-mismatch: error
+      - name: Publish Debian packages to Packagecloud
+        env:
+          PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
+          PACKAGECLOUD_REPOSITORY: ${{ secrets.PACKAGECLOUD_REPOSITORY }}
+        run: |
+          packaging/publish-packagecloud.sh dist \
+            "trixie=$(make -s print-deb-version DEB_DISTRIBUTION=trixie)" \
+            "forky=$(make -s print-deb-version DEB_DISTRIBUTION=forky)"
