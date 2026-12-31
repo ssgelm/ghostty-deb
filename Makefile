@@ -21,9 +21,13 @@ ZIG_DIR        := $(SOURCE_DIR)/zig
 ZIG_CACHE_DIR  := $(SOURCE_DIR)/zig-cache
 DEB_VERSION    := $(GHOSTTY_VERSION)-$(PACKAGE_REVISION)
 
-.PHONY: all package docker-package install-build-deps prepare clean distclean check-deps
+.PHONY: all package docker-package install-build-deps prepare clean distclean check-deps print-version
 
 all: package
+
+# Print the full Debian package version (used by CI)
+print-version:
+	@echo $(DEB_VERSION)
 
 # Install build dependencies using mk-build-deps (devscripts), which creates a
 # tracked meta-package that can be removed cleanly with apt-get autoremove.
@@ -120,6 +124,9 @@ docker-package:
 	docker run --rm \
 	    -v $(CURDIR)/artifacts/$(DEBIAN_RELEASE):/artifacts \
 	    -e GHOSTTY_VERSION=$(GHOSTTY_VERSION) \
+	    -e PACKAGE_REVISION=$(PACKAGE_REVISION) \
+	    -e MAINTAINER_NAME="$(MAINTAINER_NAME)" \
+	    -e MAINTAINER_EMAIL="$(MAINTAINER_EMAIL)" \
 	    ghostty-deb:$(DEBIAN_RELEASE)
 
 clean:
